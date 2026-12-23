@@ -79,9 +79,19 @@ function makeEngine(sr){
  function on(n,vel=.8){const M=p[9]<43?1:p[9]<86?2:4,W=V.slice(0,M);let v=W.find(v=>v.on&&v.n===n)||W.filter(v=>!v.on).sort((a,b)=>a.env[1]-b.env[1])[0]||W.slice().sort((a,b)=>a.age-b.age)[0];
   v.on=1;v.n=n;v.vel=vel;v.age=++age;v.st=[0,0,0];if(p[52]<42||p[52]>83)v.l2=0;if(p[51]<42||p[51]>83)lphase=0}
  function off(n){V.forEach(v=>{if(v.n===n&&v.on){v.on=0;v.st=[2,2,2]}})}
+ // Arpeggio i 120 BPM. "held" är tangenterna i spelad ordning.
+ let held=[],arpT=0,arpI=0,arpN=null,arpOn=false;
+ const seq=()=>{const d=Math.min(5,Math.floor(p[55]/21)),b=d>2?held.map(x=>x.n):held.map(x=>x.n).sort((a,b)=>a-b),s=[];
+  for(let o=0;o<=p[54]>>5;o++)b.forEach(n=>s.push(n+12*o));if(d%3===1)s.reverse();if(d%3===2&&s.length>2)s.push(...s.slice(1,-1).reverse());return s};
+ const arp=t=>{const a=p[53]>63;if(a!==arpOn){arpOn=a;if(arpN!=null)off(arpN);arpN=null;arpT=arpI=0;held.forEach(x=>a?off(x.n):on(x.n,x.v))}
+  if(!a)return;if(!held.length){if(arpN!=null)off(arpN);arpN=null;arpT=arpI=0;return}
+  const L=2*[1/32,1/24,1/16,1/12,1/8,1/6,1/4,1/2][p[56]>>4];arpT-=t;
+  if(arpN!=null&&arpT<L*.4){off(arpN);arpN=null}
+  if(arpT<=0){const s=seq();arpN=s[arpI++%s.length];on(arpN,held[0].v);arpT+=L;if(arpT<=0)arpT=L}};
+ const key=(n,v)=>{held=held.filter(x=>x.n!==n);held.push({n,v});if(p[53]<64)on(n,v)},unkey=n=>{held=held.filter(x=>x.n!==n);if(p[53]<64)off(n)};
  const E=[20,24,39],q=new Float64Array(90),f=new Float64Array(8);
  function render(out){const B=16;
-  for(let o=0;o<out.length;o+=B){const len=Math.min(B,out.length-o),dtm=len/sr;
+  for(let o=0;o<out.length;o+=B){const len=Math.min(B,out.length-o),dtm=len/sr;arp(dtm);
    for(let i=0;i<len;i++)out[o+i]=0;
    const r1=.02*Math.pow(1600,p[34]/127);lphase+=r1*dtm;if(p[51]>83)lphase=Math.min(lphase,.9999);
    lp1=lfo(p[37],lphase)*sg(35);
@@ -117,7 +127,7 @@ function makeEngine(sr){
     dt+=(T-dt)*.0005;let r=dw-dt;if(r<0)r+=D.length;const i0=Math.floor(r),fq=r-i0,y=D[i0]*(1-fq)+D[(i0+1)%D.length]*fq;
     dlp+=(y-dlp)*.6;D[dw]=x+dlp*fb;dw=(dw+1)%D.length;out[o+i]=Math.tanh((x+y*wet*.8)*.95)}
   }}
- return{render,msg(m){if(m.p)p=Uint8Array.from(m.p);else if(m.on!=null)on(m.on,m.v);else if(m.off!=null)off(m.off);else if(m.mw!=null)mw=m.mw;else if(m.all)V.forEach(v=>{v.on=0;v.st=[2,2,2]})}};
+ return{render,msg(m){if(m.p)p=Uint8Array.from(m.p);else if(m.on!=null)key(m.on,m.v??.8);else if(m.off!=null)unkey(m.off);else if(m.mw!=null)mw=m.mw;else if(m.all){held=[];arpN=null;V.forEach(v=>{v.on=0;v.st=[2,2,2]})}}};
 }
 </script>
 <script>
@@ -144,7 +154,7 @@ const P=[
 ['lfo','LFO 1, gemensam',34,'Hastighet',v=>(.02*1600**(v/127)).toFixed(2)+' Hz'],['lfo','',35,'Djup',c64],['lfo','',37,'Form',LS],['lfo','',51,'Läge',LM],['lfo','',47,'Synk','sw'],
 ['lfo','LFO 2, per röst',43,'Hastighet',v=>v<64?(32*(v/63)**2).toFixed(1)+' Hz':'Ton ×'+['⅛','¼','½','1','1,5','2','2,5','3'][(v-64)>>3]],['lfo','',44,'Djup',c64],['lfo','',46,'Form',LS],['lfo','',52,'Läge',LM],['lfo','',49,'Synk','sw'],
 ['fx','Distortion',10,'Mängd',pct],['fx','Delay',11,'Mängd',pct],['fx','',12,'Tid',v=>Math.round(4+246*v/127)+' ms'],['fx','',13,'Feedback',v=>Math.round(v/127*90)+' %'],['fx','',50,'Synk','sw'],
-['arp','Röster',9,'Röstläge',v=>v<43?'Mono':v<86?'Duo':'Poly'],['arp','',8,'Glide',cen],['arp','Arpeggio, hörs bara i synthen',53,'Arp','sw'],['arp','',54,'Oktaver',v=>1+(v>>5)],['arp','',55,'Riktning',v=>pick(v,[[20,'Fram'],[41,'Bak'],[62,'Pendel'],[83,'Not fram'],[104,'Not bak'],[127,'Not pendel']])],['arp','',56,'Takt',v=>['1/32','1/24','1/16','1/12','1/8','1/6','1/4','1/2'][v>>4]],['arp','',57,'Swing',cen],
+['arp','Röster',9,'Röstläge',v=>v<43?'Mono':v<86?'Duo':'Poly'],['arp','',8,'Glide',cen],['arp','Arpeggio, 120 BPM i previewn',53,'Arp','sw'],['arp','',54,'Oktaver',v=>1+(v>>5)],['arp','',55,'Riktning',v=>pick(v,[[20,'Fram'],[41,'Bak'],[62,'Pendel'],[83,'Not fram'],[104,'Not bak'],[127,'Not pendel']])],['arp','',56,'Takt',v=>['1/32','1/24','1/16','1/12','1/8','1/6','1/4','1/2'][v>>4]],['arp','',57,'Swing',cen],
 ['arp','Spelkänslighet, hörs bara i synthen',58,'Velocity',c64],['arp','',59,'Ton',c64],['arp','',61,'Aftertouch',c64],['arp','',62,'Extern CC',c64]];
 const NM={};{let t='';P.forEach(x=>{if(x[1])t=x[1].split(',')[0];NM[x[2]]=/^(Osc|FEG|Mix|Spread|FM|Oktav$|Ring|Cut|Res|Mor|Röst|Glide|Swing)/.test(x[3])?x[3]:t+' '+x[3].toLowerCase()})}
 const DST=[...Array(37)].map((_,d)=>'Mål '+d),SRC=['LFO 1','LFO 2','Modenvelope','Ton','Velocity','Aftertouch','Modhjul','Extern CC'];
