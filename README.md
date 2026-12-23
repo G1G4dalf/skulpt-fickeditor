@@ -2,6 +2,20 @@
 
 Patcheditor för Modal Skulpt i mobilen, med ljudpreview. Fungerar offline och kan skicka patchar till synthen via USB i Chrome på Android. Fristående projekt utan koppling till Modal Electronics.
 
+## Få in patchar i synthen
+
+Testat mot en riktig Skulpt från Chrome på dator.
+
+1. Tryck på **Anslut synth** och spela en ton, så hittar appen MIDI-kanalen.
+2. Välj en patch och tryck på **Skicka allt**.
+3. Håll PRESET på synthen och håll ner tangenten för platsen tills den blinkar.
+
+Synthen sparade inte hela patchar som skickades som SysEx. Därför skickas reglagen som CC, och sparandet görs på synthen.
+
+## Flytta listan mellan enheter
+
+**Patchar → Exportera hela listan** ger en `.syx` med alla patchar och deras namn. Läs in den med **Importera** på den andra enheten. Patchar som redan finns hoppas över, och inget skrivs över. Å, ä och ö i namn blir a och o.
+
 ## Lägga ut sidan
 
 Settings → Pages → Deploy from a branch → `main`, `/ (root)` → Save.
