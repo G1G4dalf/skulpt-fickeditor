@@ -3,12 +3,12 @@
 :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0 auto;max-width:760px;padding:20px 16px 60px;background:#12395a;color:#f3f6f4;font:17px/1.5 "Barlow Semi Condensed","Arial Narrow",sans-serif}
 h1{font-size:32px;line-height:1.05;margin:0 0 8px}h2{font-size:21px;margin:0 0 6px}section{background:#0b2740;border-radius:10px;padding:16px;margin:14px 0}p,ol{margin:0 0 10px}
 button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border:0;border-radius:8px;background:#ff6f61;color:#24100d;cursor:pointer;margin:0 6px 6px 0}button:disabled{opacity:.4}
-.st{color:#b4cbdb;font-weight:600}textarea,input{font:inherit;width:100%;background:#12395a;color:inherit;border:0;border-radius:8px;padding:10px;min-height:44px}textarea{font:13px/1.4 monospace;height:200px}label{display:block;margin:8px 0}
+.st{color:#b4cbdb;font-weight:600}textarea,input,select{font:inherit;width:100%;background:#12395a;color:inherit;border:0;border-radius:8px;padding:10px;min-height:44px}textarea{font:13px/1.4 monospace;height:200px}label{display:block;margin:8px 0}
 :focus-visible{outline:3px solid #fff}
 </style></head><body>
 <h1>Skulpt mätning</h1>
 <p>Koppla Skulpten med USB och öppna sidan i Chrome. Säkerhetskopiera dina patchar i Modal-appen och stäng den sedan. Sidan ändrar bara ljudet du har framme. Inget sparas i synthen om du inte själv sparar.</p>
-<section><h2>1. Anslut</h2><button id="con">Anslut</button><p class="st" id="s1">Inte ansluten.</p></section>
+<section><h2>1. Anslut</h2><button id="con">Anslut</button><label id="pl" hidden>Port<select id="port"></select></label><p class="st" id="s1">Inte ansluten.</p></section>
 <section><h2>2. Skickar synthen patchar?</h2><p>Byt mellan två patchar på Skulpten.</p><p class="st" id="s2">Väntar på en patch.</p></section>
 <section><h2>3. Mät reglagen</h2><ol><li>Sänk volymen, ljudet kan bli konstigt.</li><li>Välj en patchplats som får skrivas över.</li><li>Tryck på Skicka A.</li><li>Spara på platsen, byt till en annan patch och gå tillbaka.</li><li>Gör samma sak med Skicka B.</li></ol><button id="A" disabled>Skicka A</button><button id="B" disabled>Skicka B</button><p class="st" id="s3">Inte börjat.</p></section>
 <section><h2>4. Modmålens namn</h2><p>Öppna Modal-appen och titta på modplats 1. Tryck på en knapp här och skriv vilket mål appen visar. Uppdateras den inte kan du hoppa över steget.</p><div id="dst"></div></section>
@@ -27,8 +27,15 @@ const rx=e=>{const a=[...e.data];if(a[0]>=248)return;
  if(a[0]!==240){L.push(phase+': '+X(a));rep();return}
  got.push({fas:phase,hex:X(a)});$('s2').textContent=got.length+' SysEx mottagna, senast '+a.length+' byte.';
  if(phase!=='start'&&a.length===90)$('s3').textContent='Patch mottagen efter '+phase+'. '+match(phase,a)+' av '+CCS.length+' reglage ligger där jag gissade.'+(match(phase,a)<6?' Det är få, kom du tillbaka till platsen du sparade på?':phase==='A'?' Gå vidare med B.':' Klart!');rep()};
-$('con').onclick=async()=>{try{const m=await navigator.requestMIDIAccess({sysex:true}),hook=()=>{const o=[...m.outputs.values()];out=o.find(x=>/skulpt|modal/i.test(x.name));const i=[...m.inputs.values()].filter(x=>/skulpt|modal/i.test(x.name));i.forEach(x=>x.onmidimessage=rx);$('A').disabled=$('B').disabled=!out;document.querySelectorAll('[data-d]').forEach(b=>b.disabled=!out);
- $('s1').textContent=out&&i.length?'Ansluten till '+out.name+'.':'Ingen Skulpt hittades. Portar: '+([...o,...m.inputs.values()].map(x=>x.name).join(', ')||'inga')+'.';rep()};m.onstatechange=hook;hook()}catch(e){$('s1').textContent='MIDI blockerades: '+e.message}};
+let ma,chosen='';
+const hook=()=>{const o=[...ma.outputs.values()],i=[...ma.inputs.values()],nm=[...new Set([...o,...i].map(x=>x.name))],auto=nm.find(n=>/skulpt|modal/i.test(n));
+ if(!nm.includes(chosen))chosen=auto||'';
+ $('port').replaceChildren(new Option('Välj port',''),...nm.map(n=>new Option(n,n)));$('port').value=chosen;$('pl').hidden=!nm.length;
+ out=chosen?o.find(x=>x.name===chosen):undefined;const inp=i.filter(x=>x.name===chosen);i.forEach(x=>x.onmidimessage=inp.includes(x)?rx:null);
+ $('A').disabled=$('B').disabled=!out;document.querySelectorAll('[data-d]').forEach(b=>b.disabled=!out);
+ $('s1').textContent=!nm.length?'Datorn ser inga MIDI-enheter alls. Prova en annan USB-kabel, sidan uppdateras själv.':!chosen?'Ingen port heter Skulpt eller Modal. Välj i listan om du känner igen den.':'Ansluten till '+chosen+(out?'':' (bara in)')+(inp.length?'':' (bara ut)')+'.';rep()};
+$('port').onchange=e=>{chosen=e.target.value;hook()};
+$('con').onclick=async()=>{if(!navigator.requestMIDIAccess){$('s1').textContent='Den här webbläsaren saknar MIDI. Öppna sidan i Chrome.';return}try{ma=await navigator.requestMIDIAccess({sysex:true});ma.onstatechange=hook;hook()}catch(e){$('s1').textContent='MIDI blockerades: '+e.message}};
 const wait=t=>new Promise(r=>setTimeout(r,t)),cc=async(c,v)=>{out.send([176,c,v]);await wait(12)};
 for(const f of['A','B'])$(f).onclick=async()=>{phase=f;$('A').disabled=$('B').disabled=true;$('s3').textContent='Skickar '+f+'.';
  try{for(let i=0;i<CCS.length;i++)await cc(CCS[i],val[f](i));for(let s=0;s<8;s++){const[a,b,c]=mod[f](s);await cc(101+s,a);await cc(111+s,b);await cc(88+s,c)}$('s3').textContent=f+' är skickad. Spara på platsen, byt till en annan patch och gå tillbaka.'}catch(e){$('s3').textContent='Kunde inte skicka: '+e.message}
