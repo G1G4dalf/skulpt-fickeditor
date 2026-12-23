@@ -23,10 +23,10 @@ const mod={A:s=>[s,s*4+1,20+s*5],B:s=>[7-s,34-s*4,100-s*6]};
 let ch=null;let out,phase='start',L=[],got=[];
 const rep=()=>{$('rep').value=JSON.stringify({v:2,kanal:ch===null?null:ch+1,port:out?.name,patchar:got,logg:L.slice(-250),plan:{A:CCS.map((c,i)=>[c,val.A(i)]),B:CCS.map((c,i)=>[c,val.B(i)]),modA:[...Array(8)].map((_,s)=>mod.A(s)),modB:[...Array(8)].map((_,s)=>mod.B(s))}})};
 const match=(f,d)=>CCS.filter((c,i)=>d.includes(val[f](i),8)).length;
-const show=()=>{if(chosen)$('ch').textContent=ch===null?'MIDI-kanalen är inte känd än. Byt patch på synthen.':'Synthen använder MIDI-kanal '+(ch+1)+'.';$('A').disabled=$('B').disabled=busy||!out||ch===null;document.querySelectorAll('[data-d]').forEach(b=>b.disabled=busy||!out)};
+const show=()=>{if(chosen)$('ch').textContent=ch===null?'Spela en ton på synthen, så hittar sidan rätt MIDI-kanal.':'Synthen använder MIDI-kanal '+(ch+1)+'.';$('A').disabled=$('B').disabled=busy||!out||ch===null;document.querySelectorAll('[data-d]').forEach(b=>b.disabled=busy||!out)};
 let busy=false;let ma,chosen='';
 const rx=e=>{const a=[...e.data];if(a[0]>=248)return;
- if((a[0]&240)===176&&a[1]!==1)ch=a[0]&15;if(a[0]===240&&a[5]===10&&a.length===8)ch=a[6];show();
+ if(a[0]<240)ch=a[0]&15;if(a[0]===240&&a[5]===10&&a.length===8)ch=a[6];show();
  if(a[0]!==240){L.push(phase+': '+X(a));rep();return}
  got.push({fas:phase,hex:X(a)});if(a.length===90)check(a);{const n=got.filter(x=>x.hex.startsWith('f0 00 21 07 78 02 ')).length;$('s2').textContent=n+' patchar mottagna'+(a[5]===3?', senast '+String.fromCharCode(...a.slice(8,-1)):'')+'.'}
  if((phase==='A'||phase==='B')&&a.length===90)$('s3').textContent='Patch mottagen efter '+phase+'. '+match(phase,a)+' av '+CCS.length+' mätvärden finns i patchen.'+(match(phase,a)<25?' Det är för få. Kom du tillbaka till platsen du sparade på?':phase==='A'?' Gå vidare med B.':' Klart!');rep()};

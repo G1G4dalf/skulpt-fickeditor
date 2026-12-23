@@ -246,12 +246,13 @@ let mok=!!navigator.requestMIDIAccess;try{if(document.featurePolicy&&!document.f
 $('midi').hidden=!mok;
 let ma,wasOut;
 const hear=x=>{if(x!==ch){ch=x;store('ch',x);tell()}};
-const tell=()=>{$('send').hidden=!out;$('midi').textContent=out?'Ansluten':'Anslut synth';say(!out?'Ingen Skulpt hittades. Koppla in den med USB.':ch===null?'Ansluten. Byt patch på synthen en gång så hittar appen rätt MIDI-kanal.':'Ansluten på MIDI-kanal '+(ch+1)+'. Rattarna och klaviaturen styr synthen.')};
+const tell=()=>{$('send').hidden=!out;$('midi').textContent=out?'Ansluten':'Anslut synth';say(!out?'Ingen Skulpt hittades. Koppla in den med USB.':ch===null?'Ansluten. Spela en ton på synthen så hittar appen rätt MIDI-kanal.':'Ansluten på MIDI-kanal '+(ch+1)+'. Rattarna och klaviaturen styr synthen.')};
 const rx=e=>{const a=[...e.data],s=a[0]&240;
  if(a[0]===240){if(a[5]===10&&a.length===8)hear(a[6]);
   else if(ok(a)){if(JSON.stringify(a)!==JSON.stringify(st.d))load(a,'Från synthen',1)}
   else if(a[5]===3&&a[6]===st.d[6]*16+st.d[7]){st.name=String.fromCharCode(...a.slice(8,-1)).trim();refN=st.name;$('name').value=st.name;store('now',st)}
- }else if(s===176){hear(a[0]&15);const b=BY[a[1]];if(b!==undefined&&b!==19){st.d[b]=a[2];sync();if(!Object.keys(drag).length)view()}}};
+ }else if(a[0]<240)hear(a[0]&15);
+ if(s===176){const b=BY[a[1]];if(b!==undefined&&b!==19){st.d[b]=a[2];sync();if(!Object.keys(drag).length)view()}}};
 $('midi').onclick=async()=>{try{ma=ma||await navigator.requestMIDIAccess({sysex:true});const hook=()=>{const f=m=>{const l=[...m.values()];return l.find(x=>/skulpt|modal/i.test(x.name))||null};out=f(ma.outputs);const i=f(ma.inputs);if(i)i.onmidimessage=rx;if(!!out!==wasOut){wasOut=!!out;tell()}};ma.onstatechange=hook;wasOut=undefined;hook()}catch(e){say('Webbläsaren tillät inte MIDI här.')}};
 $('send').onclick=async()=>{if(ch===null)return tell();const w=()=>new Promise(r=>setTimeout(r,10));$('send').disabled=true;
  try{for(const b in CC)if(+b!==19){live(+b);await w()}for(let s=0;s<8;s++){slot(s);await w()}say('Ljudet ligger på synthen. Spara: håll PRESET och håll ner en tangent tills den blinkar.')}catch(e){say('Det gick inte att skicka patchen.')}$('send').disabled=false};
