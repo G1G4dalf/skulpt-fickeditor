@@ -22,4 +22,8 @@ Uppmätt mot en Skulpt med `matning.html`. Rå 7-bitarsdata, ingen kontrollsumma
 Patchnamnet skickas separat: `F0 00 21 07 78 03 <nummer> <längd> <ascii> F7`.
 Modplatsernas CC: källa 101–108, mål 109–116, djup 88–95.
 
+Källor: 0 LFO 1, 1 LFO 2, 2 modenvelope, 3 ton, 4 velocity, 5 modhjul, 6 expression, 7 aftertouch.
+
+Mål 0–36: wave 1, wave 2, osc mix, global tune, osc 2 tune, FM, LFO1 rate, LFO2 rate, LFO1 shape, LFO2 shape, LFO1 depth, LFO2 depth, cutoff, reso, morph, FEG depth, FEG A, D, S, R, AEG A, D, S, R, AEG depth, MEG A, D, S, R, distort, delay, (31 okänt), delay time, MEG depth, spread, glide, osc 1 tune. 37 = inget.
+
 CC-listan kommer från [pencilresearch/midi](https://github.com/pencilresearch/midi) (CC BY-SA 4.0).
