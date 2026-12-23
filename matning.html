@@ -11,7 +11,7 @@ button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border:0;bord
 <section><h2>1. Anslut</h2><button id="con">Anslut</button><label id="pl" hidden>Port<select id="port"></select></label><p class="st" id="s1">Inte ansluten.</p><p class="st" id="ch"></p></section>
 <section><h2>2. Skickar synthen patchar?</h2><p>Byt mellan två patchar på Skulpten.</p><p class="st" id="s2">Väntar på en patch.</p></section>
 <section><h2>3. Mät reglagen</h2><ol><li>Sänk volymen, ljudet kan bli konstigt.</li><li>Ställ dig på en tom plats, till exempel Init Patch 124.</li><li>Tryck på Skicka A.</li><li>Spara på platsen, byt till en annan patch och gå tillbaka.</li><li>Gör samma sak med Skicka B.</li></ol><button id="A" disabled>Skicka A</button><button id="B" disabled>Skicka B</button><p class="st" id="s3">Inte börjat.</p></section>
-<section><h2>4. Modmålens namn</h2><p>Öppna Modal-appen och titta på modplats 1. Tryck på en knapp här och skriv vilket mål appen visar. Uppdateras den inte kan du hoppa över steget.</p><div id="dst"></div></section>
+<section><h2>4. Modmålens namn</h2><p>Ha Modal-appen öppen samtidigt. Tryck på en grupp här och ta en skärmbild på de åtta modplatserna i appen. Visar appen gamla värden: klicka på M-loggan och välj Refresh. Du behöver inte spara något på synthen.</p><div id="dst"></div><p class="st" id="s4">Inte börjat.</p></section>
 <section><h2>5. Skicka resultatet</h2><p>Kopiera rapporten och klistra in den i chatten. Den innehåller bara patchdata och MIDI-meddelanden.</p><button id="cp">Kopiera rapporten</button><p class="st" id="s5"></p><textarea id="rep" readonly aria-label="Rapport"></textarea></section>
 <script>
 {
@@ -20,8 +20,8 @@ const $=i=>document.getElementById(i),X=a=>a.map(x=>x.toString(16).padStart(2,'0
 const CCS=[5,9,...Array.from({length:52},(_,i)=>i+12),65,66,78];
 const val={A:i=>3+i*2,B:i=>121-((i*37)%59)*2};
 const mod={A:s=>[s,s*4+1,20+s*5],B:s=>[7-s,34-s*4,100-s*6]};
-let ch=null;let out,phase='start',L=[],got=[],names={};
-const rep=()=>{$('rep').value=JSON.stringify({v:2,kanal:ch===null?null:ch+1,port:out?.name,patchar:got,logg:L.slice(-250),mal:names,plan:{A:CCS.map((c,i)=>[c,val.A(i)]),B:CCS.map((c,i)=>[c,val.B(i)]),modA:[...Array(8)].map((_,s)=>mod.A(s)),modB:[...Array(8)].map((_,s)=>mod.B(s))}})};
+let ch=null;let out,phase='start',L=[],got=[];
+const rep=()=>{$('rep').value=JSON.stringify({v:2,kanal:ch===null?null:ch+1,port:out?.name,patchar:got,logg:L.slice(-250),plan:{A:CCS.map((c,i)=>[c,val.A(i)]),B:CCS.map((c,i)=>[c,val.B(i)]),modA:[...Array(8)].map((_,s)=>mod.A(s)),modB:[...Array(8)].map((_,s)=>mod.B(s))}})};
 const match=(f,d)=>CCS.filter((c,i)=>d.includes(val[f](i),8)).length;
 const show=()=>{if(chosen)$('ch').textContent=ch===null?'MIDI-kanalen är inte känd än. Byt patch på synthen.':'Synthen använder MIDI-kanal '+(ch+1)+'.';$('A').disabled=$('B').disabled=busy||!out||ch===null;document.querySelectorAll('[data-d]').forEach(b=>b.disabled=!out||ch===null)};
 let busy=false;let ma,chosen='';
@@ -40,11 +40,14 @@ $('port').onchange=e=>{chosen=e.target.value;hook()};
 $('con').onclick=async()=>{if(!navigator.requestMIDIAccess){$('s1').textContent='Den här webbläsaren saknar MIDI. Öppna sidan i Chrome.';return}try{ma=ma||await navigator.requestMIDIAccess({sysex:true});ma.onstatechange=hook;hook()}catch(e){$('s1').textContent='MIDI blockerades: '+e.message}};
 const wait=t=>new Promise(r=>setTimeout(r,t)),cc=async(c,v)=>{out.send([176|ch,c,v]);await wait(12)};
 for(const f of['A','B'])$(f).onclick=async()=>{phase=f;busy=true;show();$('s3').textContent='Skickar '+f+'.';
- try{for(let i=0;i<CCS.length;i++)await cc(CCS[i],val[f](i));for(let s=0;s<8;s++){const[a,b,c]=mod[f](s);await cc(101+s,a);await cc(111+s,b);await cc(88+s,c)}$('s3').textContent=f+' är skickad. Spara på platsen, byt till en annan patch och gå tillbaka.'}catch(e){$('s3').textContent='Kunde inte skicka: '+e.message}
+ try{for(let i=0;i<CCS.length;i++)await cc(CCS[i],val[f](i));for(let s=0;s<8;s++){const[a,b,c]=mod[f](s);await cc(101+s,a);await cc(109+s,b);await cc(88+s,c)}$('s3').textContent=f+' är skickad. Spara på platsen, byt till en annan patch och gå tillbaka.'}catch(e){$('s3').textContent='Kunde inte skicka: '+e.message}
  busy=false;show()};
-$('dst').innerHTML=[0,1,2,9,18,27,36].map(d=>`<label>Mål ${d} <button data-d="${d}" disabled>Sätt</button><input id="d${d}" data-n="${d}" placeholder="Vad visar appen?"></label>`).join('');
-$('dst').onclick=async e=>{const d=e.target.dataset.d;if(d===undefined)return;e.preventDefault();await cc(101,0);await cc(111,+d);await cc(88,90)};
-$('dst').oninput=e=>{names[e.target.dataset.n]=e.target.value;rep()};
+// Källan måste sättas före målet, annars tar synthen inte emot målet. Djupet är mål + 10.
+$('dst').innerHTML=[0,1,2,3,4].map(g=>`<button data-d="${g}" disabled>Grupp ${g+1}</button>`).join('');
+$('dst').onclick=async e=>{const d=e.target.dataset.d;if(d===undefined||busy)return;const g=+d;phase='G'+(g+1);busy=true;show();
+ try{for(let s=0;s<8;s++){const m=g*8+s;await cc(109+s,37);await cc(101+s,5);await wait(30);await cc(109+s,m<37?m:37);await wait(30);await cc(88+s,63+(m<37?m+10:0))}
+  $('s4').textContent='Grupp '+(g+1)+' är skickad. Rattarna i appen ska visa '+(g*8+10)+' till '+Math.min(g*8+17,46)+(g===4?', de tre sista 0':'')+'. Ta en skärmbild.'}catch(x){$('s4').textContent='Kunde inte skicka: '+x.message}
+ busy=false;show()};
 $('cp').onclick=async()=>{rep();try{await navigator.clipboard.writeText($('rep').value);$('s5').textContent='Kopierad.'}catch(e){$('rep').select();$('s5').textContent='Markerad. Tryck Cmd+C.'}};
 rep();
 }
