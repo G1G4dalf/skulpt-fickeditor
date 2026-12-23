@@ -11,7 +11,7 @@ button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border:0;bord
 <section><h2>1. Anslut</h2><button id="con">Anslut</button><label id="pl" hidden>Port<select id="port"></select></label><p class="st" id="s1">Inte ansluten.</p><p class="st" id="ch"></p></section>
 <section><h2>2. Skickar synthen patchar?</h2><p>Byt mellan två patchar på Skulpten.</p><p class="st" id="s2">Väntar på en patch.</p></section>
 <section><h2>3. Mät reglagen</h2><ol><li>Sänk volymen, ljudet kan bli konstigt.</li><li>Ställ dig på en tom plats, till exempel Init Patch 124.</li><li>Tryck på Skicka A.</li><li>Spara på platsen, byt till en annan patch och gå tillbaka.</li><li>Gör samma sak med Skicka B.</li></ol><button id="A" disabled>Skicka A</button><button id="B" disabled>Skicka B</button><p class="st" id="s3">Inte börjat.</p></section>
-<section><h2>4. Modmålens namn</h2><p>Ha Modal-appen öppen samtidigt. Tryck på en grupp här och ta en skärmbild på de åtta modplatserna i appen. Visar appen gamla värden: klicka på M-loggan och välj Refresh. Du behöver inte spara något på synthen.</p><div id="dst"></div><p class="st" id="s4">Inte börjat.</p></section>
+<section><h2>4. Modmålens namn</h2><p>Knappen skriver över <b>patch 119 till 123</b> i synthen med fem testpatchar. Bläddra sedan fram dem en i taget på synthen eller i Modal-appen, och ta en skärmbild på de åtta modplatserna i appen för varje patch.</p><button id="wr" data-d disabled>Skriv testpatcharna</button><p class="st" id="s4">Inte börjat.</p></section>
 <section><h2>5. Skicka resultatet</h2><p>Kopiera rapporten och klistra in den i chatten. Den innehåller bara patchdata och MIDI-meddelanden.</p><button id="cp">Kopiera rapporten</button><p class="st" id="s5"></p><textarea id="rep" readonly aria-label="Rapport"></textarea></section>
 <script>
 {
@@ -23,13 +23,13 @@ const mod={A:s=>[s,s*4+1,20+s*5],B:s=>[7-s,34-s*4,100-s*6]};
 let ch=null;let out,phase='start',L=[],got=[];
 const rep=()=>{$('rep').value=JSON.stringify({v:2,kanal:ch===null?null:ch+1,port:out?.name,patchar:got,logg:L.slice(-250),plan:{A:CCS.map((c,i)=>[c,val.A(i)]),B:CCS.map((c,i)=>[c,val.B(i)]),modA:[...Array(8)].map((_,s)=>mod.A(s)),modB:[...Array(8)].map((_,s)=>mod.B(s))}})};
 const match=(f,d)=>CCS.filter((c,i)=>d.includes(val[f](i),8)).length;
-const show=()=>{if(chosen)$('ch').textContent=ch===null?'MIDI-kanalen är inte känd än. Byt patch på synthen.':'Synthen använder MIDI-kanal '+(ch+1)+'.';$('A').disabled=$('B').disabled=busy||!out||ch===null;document.querySelectorAll('[data-d]').forEach(b=>b.disabled=!out||ch===null)};
+const show=()=>{if(chosen)$('ch').textContent=ch===null?'MIDI-kanalen är inte känd än. Byt patch på synthen.':'Synthen använder MIDI-kanal '+(ch+1)+'.';$('A').disabled=$('B').disabled=busy||!out||ch===null;document.querySelectorAll('[data-d]').forEach(b=>b.disabled=busy||!out)};
 let busy=false;let ma,chosen='';
 const rx=e=>{const a=[...e.data];if(a[0]>=248)return;
  if((a[0]&240)===176&&a[1]!==1)ch=a[0]&15;if(a[0]===240&&a[5]===10&&a.length===8)ch=a[6];show();
  if(a[0]!==240){L.push(phase+': '+X(a));rep();return}
- got.push({fas:phase,hex:X(a)});{const n=got.filter(x=>x.hex.startsWith('f0 00 21 07 78 02 ')).length;$('s2').textContent=n+' patchar mottagna'+(a[5]===3?', senast '+String.fromCharCode(...a.slice(8,-1)):'')+'.'}
- if(phase!=='start'&&a.length===90)$('s3').textContent='Patch mottagen efter '+phase+'. '+match(phase,a)+' av '+CCS.length+' mätvärden finns i patchen.'+(match(phase,a)<25?' Det är för få. Kom du tillbaka till platsen du sparade på?':phase==='A'?' Gå vidare med B.':' Klart!');rep()};
+ got.push({fas:phase,hex:X(a)});if(a.length===90)check(a);{const n=got.filter(x=>x.hex.startsWith('f0 00 21 07 78 02 ')).length;$('s2').textContent=n+' patchar mottagna'+(a[5]===3?', senast '+String.fromCharCode(...a.slice(8,-1)):'')+'.'}
+ if((phase==='A'||phase==='B')&&a.length===90)$('s3').textContent='Patch mottagen efter '+phase+'. '+match(phase,a)+' av '+CCS.length+' mätvärden finns i patchen.'+(match(phase,a)<25?' Det är för få. Kom du tillbaka till platsen du sparade på?':phase==='A'?' Gå vidare med B.':' Klart!');rep()};
 const hook=()=>{const o=[...ma.outputs.values()],i=[...ma.inputs.values()],nm=[...new Set([...o,...i].map(x=>x.name))],auto=nm.find(n=>/skulpt|modal/i.test(n));
  if(!nm.includes(chosen))chosen=auto||'';
  $('port').replaceChildren(new Option('Välj port',''),...nm.map(n=>new Option(n,n)));$('port').value=chosen;$('pl').hidden=!nm.length;
@@ -42,11 +42,14 @@ const wait=t=>new Promise(r=>setTimeout(r,t)),cc=async(c,v)=>{out.send([176|ch,c
 for(const f of['A','B'])$(f).onclick=async()=>{phase=f;busy=true;show();$('s3').textContent='Skickar '+f+'.';
  try{for(let i=0;i<CCS.length;i++)await cc(CCS[i],val[f](i));for(let s=0;s<8;s++){const[a,b,c]=mod[f](s);await cc(101+s,a);await cc(109+s,b);await cc(88+s,c)}$('s3').textContent=f+' är skickad. Spara på platsen, byt till en annan patch och gå tillbaka.'}catch(e){$('s3').textContent='Kunde inte skicka: '+e.message}
  busy=false;show()};
-// Källan måste sättas före målet, annars tar synthen inte emot målet. Djupet är mål + 10.
-$('dst').innerHTML=[0,1,2,3,4].map(g=>`<button data-d="${g}" disabled>Grupp ${g+1}</button>`).join('');
-$('dst').onclick=async e=>{const d=e.target.dataset.d;if(d===undefined||busy)return;const g=+d;phase='G'+(g+1);busy=true;show();
- try{for(let s=0;s<8;s++){const m=g*8+s;await cc(109+s,37);await cc(101+s,5);await wait(30);await cc(109+s,m<37?m:37);await wait(30);await cc(88+s,63+(m<37?m+10:0))}
-  $('s4').textContent='Grupp '+(g+1)+' är skickad. Rattarna i appen ska visa '+(g*8+10)+' till '+Math.min(g*8+17,46)+(g===4?', de tre sista 0':'')+'. Ta en skärmbild.'}catch(x){$('s4').textContent='Kunde inte skicka: '+x.message}
+const INIT=[240,0,33,7,120,2,7,12,63,127,0,0,0,0,0,0,0,0,0,0,0,10,127,10,0,10,127,10,64,64,63,0,127,0,0,127,127,0,50,20,20,127,20,0,127,127,0,0,0,0,0,0,0,0,0,0,32,63,127,127,127,127,127,0,0,127,127,63,127,127,63,127,127,63,127,127,63,127,127,63,127,127,63,127,127,63,127,127,63,247];
+// Grupp g ligger på patch 119+g: åtta mål med djup = mål + 10.
+const grp=g=>{const d=INIT.slice();d[6]=7;d[7]=7+g;for(let s=0;s<8;s++){const m=g*8+s,i=65+s*3;if(m<37){d[i]=5;d[i+1]=m;d[i+2]=73+m}}return d};
+const seen={};
+const check=a=>{if(phase!=='T'||a[6]!==7||a[7]<7||a[7]>11)return;const g=a[7]-7,w=grp(g),diff=a.filter((x,i)=>x!==w[i]).length;seen[g]=diff;
+ $('s4').textContent='Patch '+(119+g)+(diff?' skiljer sig på '+diff+' byte från det jag skrev.':' ligger rätt i synthen. Rattarna i appen ska visa '+(g*8+10)+' till '+Math.min(g*8+17,46)+'. Ta en skärmbild.')+' Sedda: '+Object.keys(seen).map(k=>119+ +k).join(', ')+'.'};
+$('wr').onclick=async()=>{phase='T';busy=true;show();$('s4').textContent='Skriver.';
+ try{for(let g=0;g<5;g++){const n=[...'Modtest '+(g+1)].map(c=>c.charCodeAt(0));out.send(grp(g));await wait(400);out.send([240,0,33,7,120,3,119+g,n.length,...n,247]);await wait(400)}$('s4').textContent='Skickat. Gå till patch 119 nu.'}catch(x){$('s4').textContent='Kunde inte skicka: '+x.message}
  busy=false;show()};
 $('cp').onclick=async()=>{rep();try{await navigator.clipboard.writeText($('rep').value);$('s5').textContent='Kopierad.'}catch(e){$('rep').select();$('s5').textContent='Markerad. Tryck Cmd+C.'}};
 rep();
